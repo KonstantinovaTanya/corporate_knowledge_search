@@ -4,6 +4,7 @@ from app.models.user import User, UserCreate
 from app.models.enums import UserRole
 from app.services.user_service import create_user, get_departments
 from app.core.auth import get_current_admin
+from app.services.user_service import create_user, get_departments, get_users
 
 router = APIRouter(prefix="/users", tags=["Пользователи"])
 
@@ -53,4 +54,16 @@ def list_departments(current_admin: User = Depends(get_current_admin)):
     except Exception:
         raise HTTPException(
             status_code=500, detail="Не удалось получить список подразделений."
+        )
+
+
+@router.get("/", response_model=list[User])
+def list_users(current_admin: User = Depends(get_current_admin)):
+    """Возвращает список всех пользователей системы."""
+
+    try:
+        return get_users()
+    except Exception:
+        raise HTTPException(
+            status_code=500, detail="Не удалось получить список пользователей."
         )

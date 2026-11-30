@@ -1,6 +1,8 @@
 from app.core.database import get_connection
 from app.core.security import hash_password
 from app.models.user import User, UserCreate
+from app.models.user import User
+from app.models.enums import UserRole
 
 
 def create_user(user_data: UserCreate) -> User:
@@ -117,6 +119,48 @@ def get_departments() -> list[str]:
         """)
 
         return [row[0] for row in cursor.fetchall()]
+
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_users() -> list[User]:
+    """Возвращает список всех пользователей системы."""
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT
+                Users.id,
+                Users.login,
+                Users.last_name,
+                Users.first_name,
+                Users.middle_name,
+                Roles.name,
+                Departments.name
+            FROM Users
+            INNER JOIN Roles ON Users.role_id = Roles.id
+            INNER JOIN Departments ON Users.department_id = Departments.id
+            ORDER BY Users.last_name, Users.first_name
+        """)
+
+        rows = cursor.fetchall()
+
+        return [
+            User(
+                id=row[0],
+                login=row[1],
+                last_name=row[2],
+                first_name=row[3],
+                middle_name=row[4],
+                role=UserRole(row[5]),
+                department=row[6],
+            )
+            for row in rows
+        ]
 
     finally:
         cursor.close()
