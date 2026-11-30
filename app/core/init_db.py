@@ -1,4 +1,3 @@
-
 from app.core.database import get_connection
 from app.core.config import SQL_DATABASE
 
@@ -72,6 +71,11 @@ def init_database():
         BEGIN
             CREATE TABLE Users (
                 id NVARCHAR(100) PRIMARY KEY,
+                login NVARCHAR(100) NOT NULL UNIQUE,
+                password_hash NVARCHAR(255) NOT NULL,
+                last_name NVARCHAR(100) NOT NULL,
+                first_name NVARCHAR(100) NOT NULL,
+                middle_name NVARCHAR(100) NULL,
                 role_id INT NOT NULL,
                 department_id INT NOT NULL,
 
@@ -138,6 +142,19 @@ def init_database():
                 ('department'),
                 ('admin')
         END
+    """)
+
+    # Создание подразделения для системного администратора
+    cursor.execute("""
+        IF NOT EXISTS (
+            SELECT 1
+            FROM Departments
+            WHERE name = 'Sysadmins'
+        )
+        BEGIN 
+            INSERT INTO Departments (name)
+        VALUES ('Sysadmins')
+    END 
     """)
 
     connection.commit()

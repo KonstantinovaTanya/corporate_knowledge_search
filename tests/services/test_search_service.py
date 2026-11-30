@@ -6,26 +6,37 @@ from app.models.enums import UserRole
 from app.services.search_service import search_documents
 
 # Проверка поиска с ограничением доступа
+
 class TestSearchService(unittest.TestCase):
 
     def setUp(self):
         self.employee = User(
             id="test_employee",
+            login="employee1",
+            last_name="Иванов",
+            first_name="Иван",
             role=UserRole.EMPLOYEE,
             department="HR"
         )
 
         self.department_head = User(
             id="test_head",
+            login="head1",
+            last_name="Петров",
+            first_name="Пётр",
             role=UserRole.DEPARTMENT_HEAD,
             department="Finance"
         )
 
         self.admin = User(
             id="test_admin",
+            login="admin",
+            last_name="Сидоров",
+            first_name="Александр",
             role=UserRole.ADMIN,
             department="Administrative"
         )
+
 
     def check_access(self, results, department):
         for document in results:

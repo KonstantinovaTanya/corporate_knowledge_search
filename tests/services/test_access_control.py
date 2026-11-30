@@ -13,23 +13,33 @@ from app.services.access_control import (
 )
 
 # Проверка логики прав
+
 class TestAccessControl(unittest.TestCase):
 
     def setUp(self):
         self.employee = User(
             id="user_1",
+            login="employee1",
+            last_name="Иванов",
+            first_name="Иван",
             role="employee",
             department="IT"
         )
 
         self.department_head = User(
             id="head_1",
+            login="head1",
+            last_name="Петров",
+            first_name="Пётр",
             role="department_head",
             department="IT"
         )
 
         self.admin = User(
             id="admin_1",
+            login="admin",
+            last_name="Сидоров",
+            first_name="Александр",
             role="admin",
             department="Administrative"
         )
