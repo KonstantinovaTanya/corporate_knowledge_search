@@ -1,11 +1,9 @@
-
 from pathlib import Path
 
 import fitz
 from docx import Document as DocxDocument
 
 from app.core.database import get_connection
-
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DOCUMENTS_DIR = BASE_DIR / "documents" / "samples"
@@ -26,18 +24,21 @@ def read_registry():
 
             cells = [cell.strip() for cell in line.strip("|").split("|")]
 
-            if len(cells) != 5 or cells[0] == "ID":
+            if len(cells) != 6 or cells[0] == "ID":
                 continue
 
-            document_id, filename, title, department, access_level = cells
+            document_id, filename, title, department, access_level, author_id = cells
 
-            documents.append({
-                "id": document_id,
-                "filename": filename,
-                "title": title,
-                "department": department,
-                "access_level": access_level
-            })
+            documents.append(
+                {
+                    "id": document_id,
+                    "filename": filename,
+                    "title": title,
+                    "department": department,
+                    "access_level": access_level,
+                    "author_id": author_id,
+                }
+            )
 
     return documents
 
@@ -64,7 +65,7 @@ def extract_text(file_path):
 
 
 def import_documents():
-    """Импортирует и обновляет документы в SQL Server."""
+    """Импортирует и обновляет тестовые документы в SQL Server."""
 
     documents = read_registry()
 
@@ -81,16 +82,28 @@ def import_documents():
             title = item["title"]
             department = item["department"]
             access_level = item["access_level"]
+            author_id = item["author_id"]
 
             file_path = DOCUMENTS_DIR / filename
 
             if not file_path.exists():
-                raise FileNotFoundError(
-                    f"Файл не найден: {file_path}"
-                )
+                raise FileNotFoundError(f"Файл не найден: {file_path}")
+
+            if not author_id:
+                raise ValueError(f"Для документа {document_id} не указан автор.")
 
             content = extract_text(file_path)
 
+            # Проверяем существование автора.
+            cursor.execute("SELECT id FROM Users WHERE id = ?", author_id)
+
+            if cursor.fetchone() is None:
+                raise ValueError(
+                    f"Автор {author_id} для документа "
+                    f"{document_id} не найден в Users."
+                )
+
+            # Получаем или создаём подразделение.
             cursor.execute(
                 """
                 IF NOT EXISTS (
@@ -99,34 +112,26 @@ def import_documents():
                 INSERT INTO Departments (name) VALUES (?)
                 """,
                 department,
-                department
+                department,
             )
 
-            cursor.execute(
-                "SELECT id FROM Departments WHERE name = ?",
-                department
-            )
+            cursor.execute("SELECT id FROM Departments WHERE name = ?", department)
             department_id = cursor.fetchone()[0]
 
-            cursor.execute(
-                "SELECT id FROM AccessLevels WHERE name = ?",
-                access_level
-            )
+            # Получаем уровень доступа.
+            cursor.execute("SELECT id FROM AccessLevels WHERE name = ?", access_level)
             result = cursor.fetchone()
 
             if result is None:
-                raise ValueError(
-                    f"Неизвестный уровень доступа: {access_level}"
-                )
+                raise ValueError(f"Неизвестный уровень доступа: {access_level}")
 
             access_level_id = result[0]
 
-            cursor.execute(
-                "SELECT id FROM Documents WHERE id = ?",
-                document_id
-            )
+            # Проверяем, существует ли документ.
+            cursor.execute("SELECT id FROM Documents WHERE id = ?", document_id)
 
             if cursor.fetchone():
+                # Обновляем существующий документ.
                 cursor.execute(
                     """
                     UPDATE Documents
@@ -135,6 +140,7 @@ def import_documents():
                         filename = ?,
                         department_id = ?,
                         access_level_id = ?,
+                        author_id = ?,
                         content = ?
                     WHERE id = ?
                     """,
@@ -142,13 +148,15 @@ def import_documents():
                     filename,
                     department_id,
                     access_level_id,
+                    author_id,
                     content,
-                    document_id
+                    document_id,
                 )
 
                 updated += 1
 
             else:
+                # Добавляем новый документ.
                 cursor.execute(
                     """
                     INSERT INTO Documents (
@@ -160,14 +168,15 @@ def import_documents():
                         author_id,
                         content
                     )
-                    VALUES (?, ?, ?, ?, ?, NULL, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     document_id,
                     title,
                     filename,
                     department_id,
                     access_level_id,
-                    content
+                    author_id,
+                    content,
                 )
 
                 imported += 1
