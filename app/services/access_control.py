@@ -67,7 +67,9 @@ def can_delete_document(user: User, document: Document) -> bool:
     return False
 
 
-def can_create_document(user: User, document_department: str, access_level: AccessLevel) -> bool:
+def can_create_document(
+    user: User, document_department: str, access_level: AccessLevel
+) -> bool:
     """Проверяет, может ли пользователь создавать документ."""
 
     role = user.role

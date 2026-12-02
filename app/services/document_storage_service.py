@@ -7,7 +7,7 @@ def save_document(
     content: str,
     department: str,
     access_level: str,
-    author_id: str | None = None
+    author_id: str | None = None,
 ):
     connection = get_connection()
 
@@ -33,13 +33,11 @@ def save_document(
             FROM Departments
             WHERE name = ?
             """,
-            department
+            department,
         ).fetchone()
 
         if not department_row:
-            raise ValueError(
-                f"Подразделение '{department}' не найдено"
-            )
+            raise ValueError(f"Подразделение '{department}' не найдено")
 
         # Получаем ID уровня доступа
         access_row = cursor.execute(
@@ -48,13 +46,11 @@ def save_document(
             FROM AccessLevels
             WHERE name = ?
             """,
-            access_level
+            access_level,
         ).fetchone()
 
         if not access_row:
-            raise ValueError(
-                f"Уровень доступа '{access_level}' не найден"
-            )
+            raise ValueError(f"Уровень доступа '{access_level}' не найден")
 
         # Сохраняем документ
         cursor.execute(
@@ -76,12 +72,75 @@ def save_document(
             department_row.id,
             access_row.id,
             author_id,
-            content
+            content,
         )
 
         connection.commit()
 
         return document_id
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def update_document(
+    document_id: str,
+    title: str,
+    department: str,
+    access_level: str,
+    filename: str | None = None,
+    content: str | None = None,
+):
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        # Проверяем существование документа
+        cursor.execute("SELECT id FROM Documents WHERE id = ?", document_id)
+
+        if not cursor.fetchone():
+            raise ValueError("Документ не найден")
+
+        # Получаем ID подразделения
+        cursor.execute("SELECT id FROM Departments WHERE name = ?", department)
+        department_row = cursor.fetchone()
+
+        if not department_row:
+            raise ValueError(f"Подразделение '{department}' не найдено")
+
+        # Получаем ID уровня доступа
+        cursor.execute("SELECT id FROM AccessLevels WHERE name = ?", access_level)
+        access_row = cursor.fetchone()
+
+        if not access_row:
+            raise ValueError(f"Уровень доступа '{access_level}' не найден")
+
+        # Обновляем документ
+        cursor.execute(
+            """
+            UPDATE Documents
+            SET
+                title = ?,
+                department_id = ?,
+                access_level_id = ?,
+                filename = COALESCE(?, filename),
+                content = COALESCE(?, content)
+            WHERE id = ?
+            """,
+            title,
+            department_row.id,
+            access_row.id,
+            filename,
+            content,
+            document_id,
+        )
+
+        connection.commit()
 
     except Exception:
         connection.rollback()
