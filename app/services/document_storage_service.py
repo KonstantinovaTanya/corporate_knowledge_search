@@ -148,3 +148,26 @@ def update_document(
 
     finally:
         connection.close()
+
+
+def delete_document(document_id: str):
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("SELECT id FROM Documents WHERE id = ?", document_id)
+
+        if not cursor.fetchone():
+            raise ValueError("Документ не найден")
+
+        cursor.execute("DELETE FROM Documents WHERE id = ?", document_id)
+
+        connection.commit()
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()

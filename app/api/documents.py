@@ -12,15 +12,20 @@ from app.services.access_control import (
     can_view_document,
     can_create_document,
     can_edit_document,
+    can_delete_document,
 )
 
 from app.services.document_upload_service import extract_text
 
 from app.services.document_query_service import get_all_documents, get_document_by_id
 
-from app.services.document_storage_service import save_document, update_document
+from app.services.document_storage_service import (
+    save_document,
+    update_document,
+    delete_document,
+)
 
-from app.core.index_documents import index_single_document
+from app.core.index_documents import index_single_document, delete_single_document
 
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 МБ
 
@@ -307,3 +312,59 @@ def get_document(document_id: str, current_user: User = Depends(get_current_user
 
     except Exception:
         raise HTTPException(status_code=500, detail="Не удалось получить документ")
+
+
+@router.delete("/{document_id}")
+def delete_document_route(
+    document_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Удаляет документ с проверкой прав пользователя."""
+
+    try:
+        document = get_document_by_id(document_id)
+
+        if document is None:
+            raise HTTPException(status_code=404, detail="Документ не найден")
+
+        document_model = Document(
+            id=document["id"],
+            title=document["title"],
+            department=document["department"],
+            access_level=AccessLevel(document["access_level"]),
+            author_id=document["author_id"],
+            content=document["content"],
+        )
+
+        if not can_delete_document(current_user, document_model):
+            raise HTTPException(
+                status_code=403, detail="У вас нет прав на удаление этого документа"
+            )
+
+        # Сначала удаляем документ из Elasticsearch
+        delete_single_document(document_id)
+
+        # Затем удаляем его из SQL Server
+        try:
+            delete_document(document_id)
+
+        except Exception:
+            # Если SQL Server не удалил документ,
+            # восстанавливаем его в Elasticsearch
+            index_single_document(document_id)
+            raise
+
+        return {
+            "message": "Документ успешно удалён",
+            "document_id": document_id,
+        }
+
+    except HTTPException:
+        raise
+
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+    except Exception as error:
+        print(f"Ошибка удаления документа: {error}")
+        raise HTTPException(status_code=500, detail="Не удалось удалить документ")
